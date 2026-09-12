@@ -309,3 +309,312 @@ function getBuildingCenter(bid, origin) {
     ring.reduce((s, c) => s + c[1], 0) / ring.length,
   ];
 }
+
+/* ── GPS / LOCATION ─────────────────────────────────── */
+let _gpsWatchId    = null;
+let _gpsMarker     = null;
+let _gpsAccuracy   = null;
+let _gpsCentre     = true;   // fly to position on first fix
+let _gpsStale      = false;
+let _gpsPrevPoint  = null;   // last displayed point, for smooth animation between fixes
+let _gpsStickyEdge = null;   // { a, b } — path edge we're currently "attached" to
+let _gpsAnimFrame  = null;
+
+function toggleGPS() {
+  if (_gpsWatchId !== null) {
+    stopGPS();
+  } else {
+    startGPS();
+  }
+}
+
+function startGPS() {
+  if (!navigator.geolocation) {
+    showToast('GPS not supported on this device');
+    return;
+  }
+  const btn = document.getElementById('gpsBtn');
+  btn.classList.add('gps-active');
+  const fab = document.getElementById('gpsFabBtn');
+  if (fab) fab.style.color = 'var(--accent)';
+  _gpsCentre = true;
+
+  _gpsWatchId = navigator.geolocation.watchPosition(
+    onGPSUpdate,
+    onGPSError,
+    { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+  );
+}
+
+function stopGPS() {
+  if (_gpsWatchId !== null) {
+    navigator.geolocation.clearWatch(_gpsWatchId);
+    _gpsWatchId = null;
+  }
+  if (_gpsMarker)   { _gpsMarker.remove();   _gpsMarker   = null; }
+  if (_gpsAccuracy) { _gpsAccuracy.remove(); _gpsAccuracy = null; }
+  document.getElementById('gpsBtn').classList.remove('gps-active');
+  const fab2 = document.getElementById('gpsFabBtn');
+  if (fab2) fab2.style.color = '';
+  cancelAnimationFrame(_gpsAnimFrame);
+  _gpsPrevPoint = null; _gpsStickyEdge = null;
+  stopGPSNav();
+}
+
+/* Fixes above this radius (metres) are too noisy to trust for
+   snapping — show the raw point but don't feed it into nav logic. */
+const GPS_ACCURACY_LIMIT_M = 30;
+/* A fix has to snap within this distance of a path to count as
+   "on" it, rather than genuinely off-network (inside a building etc). */
+const GPS_SNAP_LIMIT_M = 20;
+/* A different path edge has to be at least this much closer than the
+   one we're already attached to before we switch — otherwise ordinary
+   GPS jitter right at an intersection makes the dot flip-flop between
+   two nearly-equidistant paths every fix. */
+const GPS_EDGE_STICKINESS_M = 4;
+/* Marker glide duration between fixes — turns each update into a
+   smooth slide instead of a hard jump. */
+const GPS_ANIM_MS = 450;
+
+
+/* Project a point onto one specific known edge (rather than searching
+   the whole network) — used to check "how close am I to the edge I'm
+   already attached to" for stickiness. */
+function projectOntoEdge(point, a, b) {
+  const adj = Router._adjList();
+  const entry = (adj[a] || []).find(e => String(e.to) === String(b));
+  if (!entry) return null;
+  const segCoords = entry.segCoords;
+  let best = null;
+  for (let i = 0; i < segCoords.length - 1; i++) {
+    const proj = projectPointOnSegmentM(point, segCoords[i], segCoords[i + 1]);
+    const d = haversineM(point, proj);
+    if (!best || d < best.distM) best = { point: proj, distM: d };
+  }
+  return best;
+}
+
+/* Snap to the network, but with hysteresis: stay on the edge we're
+   already tracking unless a different one is clearly closer. This is
+   what stops the dot from jumping sideways at every intersection. */
+function snapToNetworkSticky(point) {
+  const globalBest = Router.snapToNetwork(point);
+  if (!globalBest) return null;
+
+  if (_gpsStickyEdge) {
+    const stickyProj = projectOntoEdge(point, _gpsStickyEdge.a, _gpsStickyEdge.b);
+    if (stickyProj && stickyProj.distM <= globalBest.distM + GPS_EDGE_STICKINESS_M) {
+      return { point: stickyProj.point, distM: stickyProj.distM, edge: _gpsStickyEdge };
+    }
+  }
+  _gpsStickyEdge = globalBest.edge;
+  return globalBest;
+}
+
+/* Glide the marker to its new position instead of teleporting it —
+   softens both ordinary GPS jitter and any residual edge-switch jump. */
+function animateMarkerTo(marker, from, to, ms) {
+  cancelAnimationFrame(_gpsAnimFrame);
+  if (!from) { marker.setLngLat(to); return; }
+  const start = performance.now();
+  function step(now) {
+    const t = Math.min(1, (now - start) / ms);
+    const eased = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+    marker.setLngLat([from[0] + (to[0] - from[0]) * eased, from[1] + (to[1] - from[1]) * eased]);
+    if (t < 1) _gpsAnimFrame = requestAnimationFrame(step);
+  }
+  _gpsAnimFrame = requestAnimationFrame(step);
+}
+
+function onGPSUpdate(pos) {
+  const { longitude: lng, latitude: lat, accuracy } = pos.coords;
+  _gpsStale = accuracy > GPS_ACCURACY_LIMIT_M;
+
+  // Two separate snaps, deliberately not the same value:
+  // - displayPoint uses the STICKY snap, which intentionally lags a
+  //   little (holds the previous edge) to stop the dot jittering
+  //   sideways at intersections. Good for the visual marker.
+  // - progressPoint uses the PLAIN snap, with no stickiness, so route
+  //   progress is never held back by the dot's smoothing — otherwise
+  //   the sticky lag reads as "the line isn't advancing as I walk."
+  let displayPoint = [lng, lat];
+  let progressPoint = [lng, lat];
+  if (!_gpsStale && Router.isReady()) {
+    const snap = snapToNetworkSticky([lng, lat]);
+    if (snap && snap.distM <= GPS_SNAP_LIMIT_M) displayPoint = snap.point;
+
+    const plainSnap = Router.snapToNetwork([lng, lat]);
+    if (plainSnap && plainSnap.distM <= GPS_SNAP_LIMIT_M) progressPoint = plainSnap.point;
+  }
+
+  // Blue dot marker (no heading arrow — see note in onGPSUpdate below)
+  if (!_gpsMarker) {
+    const dotWrap = document.createElement('div');
+    dotWrap.className = 'gps-dot-wrap';
+    dotWrap.innerHTML = '<div class="gps-dot" id="gpsDot"></div>';
+    _gpsMarker = new maplibregl.Marker({ element: dotWrap, anchor: 'center' })
+      .setLngLat(displayPoint).addTo(map);
+    _gpsPrevPoint = displayPoint;
+  } else {
+    animateMarkerTo(_gpsMarker, _gpsPrevPoint, displayPoint, GPS_ANIM_MS);
+    _gpsPrevPoint = displayPoint;
+  }
+
+  document.getElementById('gpsDot')?.classList.toggle('gps-stale', _gpsStale);
+
+  // Fly to on first fix, then just re-centre if button tapped again
+  if (_gpsCentre) {
+    map.flyTo({ center: displayPoint, zoom: Math.max(map.getZoom(), 18), duration: 800 });
+    _gpsCentre = false;
+  }
+
+  // Stop spinning, keep pin blue
+  const btn = document.getElementById('gpsBtn');
+  btn.classList.remove('gps-active');
+  btn.style.color = '#2563eb';
+  const fab3 = document.getElementById('gpsFabBtn');
+  if (fab3) { fab3.style.color = '#2563eb'; }
+
+  // Nav-progress tracking runs on every fix, not just "confident" ones —
+  // updateGPSNavProgress() already tolerates up to 18m of deviation and
+  // waits for 3 consecutive bad fixes before rerouting, so gating it
+  // behind the stricter 30m snap-accuracy threshold too just meant the
+  // route line silently stopped updating on ordinary weaker fixes.
+  updateGPSNavProgress(progressPoint);
+}
+
+/* ── GPS NAV — progress tracking + confirmed reroute ───────
+   Once a route is being followed live from GPS, this tracks how
+   far along route.coords the walker has gotten, redraws the line
+   showing only the remaining stretch, and reroutes only after a
+   few consecutive fixes agree the walker has actually left the
+   path (not just one jittery reading). ──────────────────────── */
+let _gpsNavActive      = false;
+let _gpsDestBid        = null;
+let _gpsRouteCoords    = null;
+let _gpsProgressIdx    = 0;
+let _gpsDeviationCount = 0;
+
+const GPS_DEVIATION_LIMIT_M    = 18;
+const GPS_DEVIATION_CONFIRM_N  = 3;
+const GPS_ARRIVED_LIMIT_M      = 8;
+
+function startGPSNav(destBid, coords) {
+  _gpsNavActive      = true;
+  _gpsDestBid        = destBid;
+  _gpsRouteCoords    = coords;
+  _gpsProgressIdx    = 0;
+  _gpsDeviationCount = 0;
+}
+
+function stopGPSNav() {
+  _gpsNavActive      = false;
+  _gpsDestBid        = null;
+  _gpsRouteCoords    = null;
+  _gpsProgressIdx    = 0;
+  _gpsDeviationCount = 0;
+}
+
+function haversineM([lng1, lat1], [lng2, lat2]) {
+  const R  = 6371000;
+  const dL = (lat2 - lat1) * Math.PI / 180;
+  const dl = (lng2 - lng1) * Math.PI / 180;
+  const a  = Math.sin(dL/2)**2 +
+             Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dl/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function routeLengthM(coords) {
+  let total = 0;
+  for (let i = 0; i < coords.length - 1; i++) total += haversineM(coords[i], coords[i + 1]);
+  return total;
+}
+
+function projectPointOnSegmentM([px, py], [ax, ay], [bx, by]) {
+  const dx = bx - ax, dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return [ax, ay];
+  let t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  return [ax + t * dx, ay + t * dy];
+}
+
+/* Find the closest point on `coords`, searching forward from
+   `fromIdx` (with a one-segment backward allowance for jitter) so
+   progress can't randomly leap to a far-off, geometrically-closer
+   part of the path the walker hasn't reached yet. */
+function projectOntoRoute(coords, point, fromIdx) {
+  const searchFrom = Math.max(0, fromIdx - 1);
+  let best = null;
+  for (let i = searchFrom; i < coords.length - 1; i++) {
+    const proj = projectPointOnSegmentM(point, coords[i], coords[i + 1]);
+    const d = haversineM(point, proj);
+    if (!best || d < best.distM) best = { index: i, point: proj, distM: d };
+  }
+  return best;
+}
+
+function updateGPSNavProgress(point) {
+  if (!_gpsNavActive || !_gpsRouteCoords || !Router.isReady()) return;
+
+  const proj = projectOntoRoute(_gpsRouteCoords, point, _gpsProgressIdx);
+  if (!proj) return;
+
+  if (proj.distM <= GPS_DEVIATION_LIMIT_M) {
+    _gpsDeviationCount = 0;
+    _gpsProgressIdx = proj.index;
+
+    const remaining = [proj.point, ..._gpsRouteCoords.slice(proj.index + 1)];
+    drawRoute(remaining);
+
+    const metres = Math.round(routeLengthM(remaining));
+    const mins   = Math.max(1, Math.round(metres / 80));
+    const dEl = document.getElementById('rDist');
+    const tEl = document.getElementById('rTime');
+    if (dEl) dEl.textContent = metres;
+    if (tEl) tEl.textContent = '~' + mins;
+
+    if (metres <= GPS_ARRIVED_LIMIT_M) {
+      const destBid = _gpsDestBid;
+      stopGPSNav();
+      clearRoute();
+      clearRouteStates();
+      document.getElementById('routeCard')?.classList.remove('visible');
+      if (destBid) selectBuilding(destBid);
+      showToast('You’ve arrived at ' + (BUILDINGS[destBid]?.name || 'your destination'));
+    }
+  } else {
+    _gpsDeviationCount++;
+    if (_gpsDeviationCount >= GPS_DEVIATION_CONFIRM_N) {
+      rerouteGPSNav(point);
+    }
+  }
+}
+
+function rerouteGPSNav(point) {
+  if (!_gpsDestBid) return;
+  const toCenter = getBuildingCenter(_gpsDestBid, point);
+  if (!toCenter) return;
+  const route = Router.find(point, toCenter);
+  if (!route) return;
+
+  startGPSNav(_gpsDestBid, route.coords);
+  drawRoute(route.coords);
+
+  const metres = Math.round(route.distanceM);
+  const mins   = Math.max(1, Math.round(metres / 80));
+  const dEl = document.getElementById('rDist');
+  const tEl = document.getElementById('rTime');
+  if (dEl) dEl.textContent = metres;
+  if (tEl) tEl.textContent = '~' + mins;
+}
+
+function onGPSError(err) {
+  stopGPS();
+  const msgs = {
+    1: 'Location access denied — please allow in browser settings',
+    2: 'GPS signal lost',
+    3: 'GPS timed out',
+  };
+  showToast('📍 ' + (msgs[err.code] || 'GPS error'));
+}

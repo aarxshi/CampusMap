@@ -6,7 +6,7 @@
   <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no" />
 
   <!-- MapLibre -->
-  <link href="https://unpkg.com/maplibre-gl@latest/dist/maplibre-gl.css" rel="stylesheet" />
+  <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
 
   <!-- Fonts -->
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet" />
@@ -152,6 +152,12 @@
     <div class="map-badge zoom-ctrls">
       <button class="zbtn" onclick="map.zoomIn()">+</button>
       <button class="zbtn" onclick="map.zoomOut()">−</button>
+      <button class="zbtn" id="gpsBtn" onclick="toggleGPS()" title="My location">
+        <svg id="gpsIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+          <circle cx="12" cy="9" r="2.5"/>
+        </svg>
+      </button>
     </div>
     <div class="map-badge map-legend" id="mapLegend">
       <div class="leg-label" onclick="toggleLegend()">Legend <span id="legArrow">▾</span></div>
@@ -168,16 +174,24 @@
     </div>
     <!-- Mobile FAB — visible when sheet is hidden -->
     <div id="mobileFab" style="display:none">
-      <button class="fab-btn accent" onclick="switchTab('buildings')">
+      <button class="fab-btn accent" onclick="switchTab('buildings')" title="Buildings">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
-        Buildings
+        <span class="fab-label">Buildings</span>
       </button>
-      <div style="width:1px;height:20px;background:var(--border)"></div>
-      <button class="fab-btn" onclick="switchTab('navigate')">
+      <div class="fab-divider"></div>
+      <button class="fab-btn" onclick="switchTab('navigate')" title="Navigate">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
           <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/>
         </svg>
-        Navigate
+        <span class="fab-label">Navigate</span>
+      </button>
+      <div class="fab-divider"></div>
+      <button class="fab-btn" id="gpsFabBtn" onclick="toggleGPS()" title="My Location">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+          <circle cx="12" cy="9" r="2.5"/>
+        </svg>
+        <span class="fab-label">My Location</span>
       </button>
     </div>
   </div>
@@ -188,7 +202,7 @@
 <div class="toast" id="toast"></div>
 
 <!-- ── SCRIPTS (order matters) ──────────────────────── -->
-<script src="https://unpkg.com/maplibre-gl@latest/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
 <script src="buildings.js"></script>  <!-- data: BUILDINGS, GRAPH -->
 <script src="router.js"></script>     <!-- path network router -->
 <script src="map.js"></script>        <!-- map init, feature states, dijkstra -->

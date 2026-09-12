@@ -30,6 +30,17 @@ const Router = (() => {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
   }
 
+  /* ── Project a point onto a line segment (planar approx — fine at
+     campus scale, ~100s of metres) ──────────────────────────────── */
+  function projectPointOnSegment([px, py], [ax, ay], [bx, by]) {
+    const dx = bx - ax, dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return [ax, ay];
+    let t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    return [ax + t * dx, ay + t * dy];
+  }
+
   /* ── Find or create a node index for a coordinate ────── */
   function nodeFor([lng, lat]) {
     for (let i = 0; i < nodes.length; i++) {
@@ -232,6 +243,36 @@ const Router = (() => {
     nearestPoint(coord) {
       const idx = nearestNode(coord);
       return idx === -1 ? null : nodes[idx];
+    },
+
+    /**
+     * Snap a raw [lng,lat] (e.g. a GPS fix) onto the nearest point on the
+     * path NETWORK — projected onto the closest edge segment, not just the
+     * closest node. This is what makes a GPS dot "lock" onto a footpath the
+     * way Google Maps locks a car onto a road, instead of jittering in the
+     * open across grass/gaps between nodes.
+     *
+     * Returns { point:[lng,lat], distM, edge:{a,b} } or null if no edges.
+     */
+    snapToNetwork([lng, lat]) {
+      if (!ready) return null;
+      let best = null;
+      const seen = new Set();
+      for (const a of Object.keys(adjList)) {
+        for (const { to: b, segCoords } of adjList[a]) {
+          const key = a < b ? `${a}-${b}` : `${b}-${a}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          for (let i = 0; i < segCoords.length - 1; i++) {
+            const proj = projectPointOnSegment([lng, lat], segCoords[i], segCoords[i + 1]);
+            const d = haversine([lng, lat], proj);
+            if (!best || d < best.distM) {
+              best = { point: proj, distM: d, edge: { a: Number(a), b } };
+            }
+          }
+        }
+      }
+      return best;
     },
 
     // Expose internals for debugging

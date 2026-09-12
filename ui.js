@@ -117,11 +117,19 @@ function selectBuilding(bid) {
   document.getElementById('cType').textContent = b.type;
   document.getElementById('cDepts').innerHTML  = b.depts.map(d => `<div class="dept-item">${d}</div>`).join('');
 
+  const imgWrap = document.querySelector('.card-img-wrap');
   const imgEl = document.getElementById('cardImg');
   const imgPh = document.getElementById('imgPh');
   if (b.img) {
+    imgWrap.classList.remove('no-photo');
     imgEl.src = b.img; imgEl.classList.add('loaded'); imgPh.style.display = 'none';
+  } else if (b.type === 'Gates') {
+    // Gates don't need a photo — collapse to a thin strip (still holds
+    // the close button) instead of promising a photo that's never coming
+    imgWrap.classList.add('no-photo');
+    imgEl.classList.remove('loaded'); imgEl.src = ''; imgPh.style.display = 'none';
   } else {
+    imgWrap.classList.remove('no-photo');
     imgEl.classList.remove('loaded'); imgEl.src = ''; imgPh.style.display = 'flex';
   }
 
@@ -213,6 +221,37 @@ function findRoute() {
   if (!from || !to) { showToast('⚠ Select both buildings'); return; }
   if (from === to)  { showToast('⚠ Same start and destination'); return; }
 
+  // GPS routing — use live location directly instead of a building
+  if (from === 'GPS') {
+    if (!_gpsMarker) { showToast('Turn on My Location first (top-right button)'); return; }
+    const lngLat = _gpsMarker.getLngLat();
+    const toCenter = getBuildingCenter(to);
+    if (!toCenter) { showToast('No route found'); return; }
+    const route = Router.find([lngLat.lng, lngLat.lat], toCenter);
+    if (!route) { showToast('No path found'); return; }
+
+    startGPSNav(to, route.coords);
+    drawRoute(route.coords);
+    setRouteStates(null, to);
+
+    const metres = Math.round(route.distanceM);
+    const mins   = Math.max(1, Math.round(metres / 80));
+    document.getElementById('rDist').textContent  = metres;
+    document.getElementById('rTime').textContent  = '~' + mins;
+    document.getElementById('rStops').textContent = '—';
+    document.getElementById('rSteps').innerHTML =
+      `<div class="step"><div class="sbubble" style="background:#16a34a18;border:1.5px solid #16a34a;color:#16a34a">●</div><div class="sbody"><div class="sname">My current location</div><div class="stype">Live</div></div></div>` +
+      `<div class="step"><div class="sbubble" style="background:#dc262618;border:1.5px solid #dc2626;color:#dc2626">→</div><div class="sbody"><div class="sname">${BUILDINGS[to]?.name || to}</div><div class="stype">${BUILDINGS[to]?.type || ''}</div></div></div>`;
+    document.getElementById('routeCard').classList.add('visible');
+    if (window.innerWidth < 768) { closePeekCard(); setSheet('half'); }
+    map.fitBounds(
+      [[Math.min(...route.coords.map(c => c[0])), Math.min(...route.coords.map(c => c[1]))],
+       [Math.max(...route.coords.map(c => c[0])), Math.max(...route.coords.map(c => c[1]))]],
+      { padding: { top: 80, bottom: window.innerWidth < 768 ? 320 : 80, left: 80, right: 80 }, duration: 700 }
+    );
+    return;
+  }
+
   // Skip dijkstra for buildings not in GRAPH (e.g. gates) — go straight to Router
   const inGraph = GRAPH[from] && GRAPH[to];
   const { path, dist } = inGraph ? dijkstra(from, to) : { path: [from, to], dist: 0 };
@@ -297,20 +336,26 @@ function renderList(filter = '') {
   if (!filter) {
     const fs = document.getElementById('fromSel');
     const ts = document.getElementById('toSel');
-    // GPS option in From dropdown only
     fs.innerHTML = '<option value="">Choose building…</option>';
     ts.innerHTML = '<option value="">Choose building…</option>';
-    for (const [bid, b] of Object.entries(BUILDINGS)) {
-      const cleanName = b.name.replace(/\s*\(\d+\)\s*$/, '');
-      fs.add(new Option(cleanName, bid));
-      ts.add(new Option(cleanName, bid));
+    // GPS option in From dropdown only — can't navigate TO your own live position
+    fs.add(new Option('My current location', 'GPS'));
+
+    // Gates first in both dropdowns for quick access, then everything else
+    const GATE_ORDER = ['GATE1', 'GATE2'];
+    const gateEntries  = GATE_ORDER.filter(bid => BUILDINGS[bid]).map(bid => [bid, BUILDINGS[bid]]);
+    const otherEntries = Object.entries(BUILDINGS).filter(([bid]) => !GATE_ORDER.includes(bid));
+
+    for (const [bid, b] of [...gateEntries, ...otherEntries]) {
+      fs.add(new Option(b.name, bid));
+      ts.add(new Option(b.name, bid));
     }
   }
 
   let html = '';
   for (const cat of CAT_ORDER) {
     if (!grouped[cat]) continue;
-    if (cat === 'Gates') continue;  // hidden from list, still in nav dropdowns
+    if (cat === 'Gates') continue;  // hidden from Buildings tab, still available in Navigate dropdowns
     html += `<div class="cat-label">${cat}</div>`;
     grouped[cat].sort((a, b) => (isNaN(a.bid) ? 9999 : +a.bid) - (isNaN(b.bid) ? 9999 : +b.bid));
     for (const b of grouped[cat]) {
