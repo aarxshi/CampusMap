@@ -1,0 +1,782 @@
+/* style.css — DSCE Campus Navigator */
+
+:root {
+  --bg:        #f5f3ef;
+  --surface:   #ffffff;
+  --surface2:  #f9f8f6;
+  --border:    #e4e0d8;
+  --border2:   #d4cfc6;
+  --text:      #1a1814;
+  --text-muted:#7a7468;
+  --text-faint:#b0aa9f;
+  --accent:    #0ea5e9;
+  --accent-dk: #0284c7;
+  --accent-bg: rgba(14,165,233,0.08);
+  --green:     #16a34a;
+  --green-bg:  rgba(22,163,74,0.10);
+  --red:       #dc2626;
+  --red-bg:    rgba(220,38,38,0.10);
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.10), 0 2px 8px rgba(0,0,0,0.06);
+  --sidebar-w: 440px;
+  --header-h:  56px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Geist', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;   /* fallback for older browsers without dvh support */
+  height: 100dvh;  /* tracks the *actual* visible viewport as the mobile toolbar shows/hides */
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── HEADER ─────────────────────────────────────────── */
+header {
+  height: var(--header-h);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+  gap: 13px;
+  flex-shrink: 0;
+  z-index: 200;
+  box-shadow: var(--shadow-sm);
+}
+
+.toggle-btn {
+  width: 34px; height: 34px;
+  border-radius: 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: background .15s, color .15s;
+}
+.toggle-btn:hover { background: var(--accent-bg); color: var(--accent); }
+
+.wordmark { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+.wordmark-main { font-family: 'Instrument Serif', serif; font-size: 19px; letter-spacing: -.3px; }
+.wordmark-tag {
+  font-size: 10px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase;
+  color: var(--accent); padding: 2px 7px; background: var(--accent-bg); border-radius: 20px;
+}
+
+.hdiv { width: 1px; height: 22px; background: var(--border); }
+
+.search-wrap { flex: 1; max-width: 360px; position: relative; }
+.search-wrap svg {
+  position: absolute; left: 11px; top: 50%;
+  transform: translateY(-50%); color: var(--text-faint); pointer-events: none;
+}
+.search-input {
+  width: 100%; padding: 9px 13px 9px 34px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 9px; font-family: 'Geist', sans-serif;
+  font-size: 13.5px; color: var(--text); outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.search-input::placeholder { color: var(--text-faint); }
+.search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+
+.btn-dir {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 15px; background: var(--accent); color: #fff;
+  border: none; border-radius: 9px; font-family: 'Geist', sans-serif;
+  font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(14,165,233,.28);
+  transition: background .15s, transform .1s, box-shadow .15s;
+}
+.btn-dir:hover { background: var(--accent-dk); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(14,165,233,.35); }
+
+/* ── LAYOUT ─────────────────────────────────────────── */
+.layout { display: flex; flex: 1; overflow: hidden; position: relative; }
+
+/* ── SIDEBAR ────────────────────────────────────────── */
+.sidebar {
+  width: var(--sidebar-w);
+  min-width: 220px;
+  max-width: 520px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow: hidden; flex-shrink: 0; z-index: 100;
+  position: relative;
+  /* Only animate opacity/transform for collapse, NOT width (interferes with drag resize) */
+  transition: opacity .2s, transform .25s cubic-bezier(.4,0,.2,1);
+}
+.sidebar.collapsed { width: 0 !important; min-width: 0 !important; opacity: 0; pointer-events: none; transform: translateX(-12px); }
+.sidebar.collapsed .resize-handle { display: none; }
+
+/* ── DESKTOP RESIZE HANDLE ──────────────────────────── */
+.resize-handle {
+  position: absolute;
+  top: 0; right: -4px;
+  width: 8px; height: 100%;
+  cursor: ew-resize;
+  z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+}
+.resize-handle::after {
+  content: '';
+  width: 3px; height: 40px;
+  background: var(--border2);
+  border-radius: 2px;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.resize-handle:hover::after,
+.sidebar.resizing .resize-handle::after { opacity: 1; }
+
+/* On mobile the handle doubles as a top drag bar */
+.mobile-drag-bar { display: none; }
+
+/* ── TABS ───────────────────────────────────────────── */
+.tabs { display: flex; padding: 12px 16px 0; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.tab {
+  flex: 1; padding: 9px 0 10px; text-align: center;
+  font-size: 12.5px; font-weight: 500; color: var(--text-muted);
+  cursor: pointer; border-bottom: 2px solid transparent;
+  transition: color .15s, border-color .15s;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+.pane { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+.pane.active { display: flex; }
+
+/* ── BUILDING LIST ──────────────────────────────────── */
+.building-list { flex: 1; overflow-y: auto; padding: 8px 0; }
+.cat-label { padding: 14px 20px 6px; font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--text-faint); }
+.brow { display: flex; align-items: center; gap: 12px; padding: 10px 20px; cursor: pointer; transition: background .12s; }
+.brow:hover { background: var(--surface2); }
+.brow.active { background: var(--accent-bg); }
+.bpip { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.btxt { flex: 1; min-width: 0; }
+.bname { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brow.active .bname { color: var(--accent-dk); }
+.bsub { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.bid-tag { font-size: 11px; font-weight: 600; color: var(--text-faint); flex-shrink: 0; }
+
+/* ── INFO CARD ──────────────────────────────────────── */
+.info-card {
+  border-top: 1px solid var(--border); background: var(--surface);
+  display: none; flex-direction: column;
+  max-height: 56%; overflow-y: auto;
+  animation: slideUp .2s ease; flex-shrink: 0;
+}
+.info-card.visible { display: flex; }
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.card-img-wrap {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: linear-gradient(135deg, #eef1f7, #e4e8f0);
+  display: flex; align-items: center; justify-content: center;
+  position: relative; flex-shrink: 0; overflow: hidden;
+}
+/* No-photo state (e.g. gates) — collapse to a thin strip that still
+   holds the absolutely-positioned close button, instead of showing the
+   full placeholder box for something that was never going to get a photo */
+.card-img-wrap.no-photo { aspect-ratio: unset; height: 38px; background: transparent; }
+.card-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: none; }
+.card-img-wrap img.loaded { display: block; }
+
+.img-ph { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.img-ph svg { opacity: .35; color: var(--text-muted); }
+.img-ph span { font-size: 10.5px; color: var(--text-faint); letter-spacing: .3px; }
+
+.card-x {
+  position: absolute; top: 8px; right: 9px;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: rgba(255,255,255,.85); border: none;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; font-size: 13px; color: var(--text-muted);
+  box-shadow: var(--shadow-sm); transition: all .15s;
+}
+.card-x:hover { background: #fff; color: var(--red); }
+
+.card-body { padding: 14px 18px 16px; }
+.card-num { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); margin-bottom: 2px; }
+.card-name { font-family: 'Instrument Serif', serif; font-size: 20px; line-height: 1.2; margin-bottom: 2px; }
+.card-type-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-muted); margin-bottom: 10px; }
+
+.dept-list { display: flex; flex-direction: column; gap: 3px; margin-bottom: 13px; }
+.dept-item {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; color: var(--text-muted);
+  padding: 5px 10px; background: var(--surface2); border-radius: 7px;
+}
+.dept-item::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+
+.card-btns { display: flex; gap: 8px; }
+.btn-sm { flex: 1; padding: 8px 0; border-radius: 8px; font-family: 'Geist', sans-serif; font-size: 12.5px; font-weight: 500; cursor: pointer; border: none; transition: all .15s; }
+.btn-from { background: var(--green-bg); color: var(--green); border: 1px solid rgba(22,163,74,.2); }
+.btn-from:hover { background: rgba(22,163,74,.18); }
+.btn-to { background: var(--red-bg); color: var(--red); border: 1px solid rgba(220,38,38,.2); }
+.btn-to:hover { background: rgba(220,38,38,.18); }
+
+/* ── NAVIGATE PANE ──────────────────────────────────── */
+.nav-inner { padding: 18px; display: flex; flex-direction: column; gap: 13px; flex: 1; overflow-y: auto; }
+
+.flabel { font-size: 10.5px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+.fdot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+.nav-sel {
+  width: 100%; padding: 10px 32px 10px 12px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 9px; font-family: 'Geist', sans-serif;
+  font-size: 13px; color: var(--text); outline: none; cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23b0aa9f' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 11px center;
+  transition: border-color .15s, box-shadow .15s;
+}
+.nav-sel:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+
+.swap-row { display: flex; align-items: center; justify-content: center; }
+.swap-btn {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--surface2); border: 1px solid var(--border2);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; color: var(--text-muted); transition: all .2s;
+}
+.swap-btn:hover { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); transform: rotate(180deg); }
+
+.btn-row { display: flex; gap: 8px; }
+.btn-find {
+  flex: 1; padding: 11px 0; background: var(--accent); color: #fff;
+  border: none; border-radius: 9px; font-family: 'Geist', sans-serif;
+  font-size: 13.5px; font-weight: 600; cursor: pointer;
+  box-shadow: 0 2px 10px rgba(14,165,233,.25); transition: all .15s;
+}
+.btn-find:hover { background: var(--accent-dk); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(14,165,233,.32); }
+.btn-reset {
+  padding: 11px 14px; background: var(--surface2); color: var(--text-muted);
+  border: 1px solid var(--border2); border-radius: 9px;
+  font-family: 'Geist', sans-serif; font-size: 13px; cursor: pointer;
+  transition: all .15s; white-space: nowrap;
+}
+.btn-reset:hover { background: var(--red-bg); border-color: rgba(220,38,38,.25); color: var(--red); }
+
+/* ── ROUTE CARD ─────────────────────────────────────── */
+.route-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: none; animation: slideUp .22s ease; }
+.route-card.visible { display: block; }
+.route-stats { display: flex; border-bottom: 1px solid var(--border); }
+.rstat { flex: 1; padding: 12px 10px; text-align: center; }
+.rstat + .rstat { border-left: 1px solid var(--border); }
+.rval { font-family: 'Instrument Serif', serif; font-size: 21px; color: var(--accent); line-height: 1; }
+.rlabel { font-size: 9.5px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; color: var(--text-faint); margin-top: 3px; }
+.route-steps { padding: 6px 0; }
+.step { display: flex; align-items: flex-start; gap: 11px; padding: 9px 14px; }
+.step + .step { border-top: 1px solid var(--border); }
+.sbubble { width: 22px; height: 22px; border-radius: 50%; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+.sbody { flex: 1; }
+.sname { font-size: 12.5px; font-weight: 500; }
+.stype { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+
+/* ── MAP ────────────────────────────────────────────── */
+#map { flex: 1; position: relative; }
+.maplibregl-ctrl-attrib { font-size: 10px !important; }
+
+.map-badge {
+  position: absolute; z-index: 10;
+  background: rgba(255,255,255,.92);
+  border: 1px solid var(--border); border-radius: 10px;
+  backdrop-filter: blur(8px); box-shadow: var(--shadow-md);
+}
+
+
+.zoom-ctrls { top: 16px; right: 16px; display: flex; flex-direction: column; overflow: hidden; }
+.zbtn { width: 36px; height: 36px; background: none; border: none; border-bottom: 1px solid var(--border); font-size: 18px; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .12s, color .12s; }
+.zbtn:last-child { border-bottom: none; }
+.zbtn:hover { background: var(--surface2); color: var(--accent); }
+.zbtn.gps-active { color: #2563eb; }
+.zbtn.gps-active svg { animation: gps-spin 1.5s linear infinite; }
+@keyframes gps-spin { to { transform: rotate(360deg); } }
+
+/* GPS dot on map */
+.gps-dot-wrap { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; position: relative; }
+.gps-dot {
+  width: 14px; height: 14px; background: #2563eb;
+  border: 2.5px solid #fff; border-radius: 50%;
+  box-shadow: 0 0 0 0 rgba(37,99,235,0.4);
+  animation: gps-pulse 2s ease-out infinite;
+}
+.gps-dot.gps-stale { background: #94a3b8; box-shadow: none; animation: none; }
+@keyframes gps-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(37,99,235,0.45); }
+  70%  { box-shadow: 0 0 0 10px rgba(37,99,235,0); }
+  100% { box-shadow: 0 0 0 0 rgba(37,99,235,0); }
+}
+.gps-accuracy {
+  position: absolute; border-radius: 50%;
+  background: rgba(37,99,235,0.12); border: 1px solid rgba(37,99,235,0.25);
+  pointer-events: none;
+}
+
+/* ── TOAST ──────────────────────────────────────────── */
+.toast {
+  position: fixed; bottom: 28px; left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--text); color: #fff;
+  padding: 9px 20px; border-radius: 100px;
+  font-size: 13px; font-weight: 500;
+  box-shadow: var(--shadow-lg); opacity: 0;
+  transition: opacity .2s, transform .2s;
+  pointer-events: none; z-index: 999; white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ── SCROLLBAR ──────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+/* ═══════════════════════════════════════════════════════
+   DESKTOP RESIZE HANDLE
+═══════════════════════════════════════════════════════ */
+.resize-handle {
+  position: absolute;
+  top: 0; right: -4px;
+  width: 8px; height: 100%;
+  cursor: ew-resize;
+  z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+}
+.resize-handle::after {
+  content: '';
+  width: 3px; height: 40px;
+  background: var(--border2);
+  border-radius: 2px;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.resize-handle:hover::after { opacity: 1; }
+.mobile-drag-bar { display: none; }
+.mobile-search-row { display: none; }
+
+/* ═══════════════════════════════════════════════════════
+   MOBILE  (< 768px)  —  draggable bottom sheet + FAB
+═══════════════════════════════════════════════════════ */
+@media (max-width: 767px) {
+
+  /* Prevent tap delay on interactive elements, but allow scroll on content */
+  * { touch-action: pan-y; }
+  button, a, .tab, .fab-btn, .zbtn { touch-action: manipulation; }
+  .brow { touch-action: pan-y; }  /* allow scroll starting on a row */
+
+  header { padding: 0 14px; gap: 10px; }
+  /* Hide desktop search/directions but KEEP wordmark and toggle */
+  header .hdiv,
+  header .search-wrap,
+  header .btn-dir { display: none; }
+
+  /* Mobile search row inside sheet */
+  .mobile-search-row {
+    display: flex;
+    padding: 10px 14px 4px;
+    flex-shrink: 0;
+  }
+
+  .layout { position: relative; }
+  #map {
+    position: absolute; inset: 0;
+    /* Let map handle its own panning */
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+  .zoom-ctrls { top: auto; bottom: 100px; right: 12px; }
+
+  /* Sheet — promoted to its own compositor layer for smooth animation */
+  .sidebar {
+    width: 100% !important;
+    min-width: unset !important;
+    max-width: unset !important;
+    border-right: none;
+    opacity: 1 !important;
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 105vh;          /* extra 20vh below fold so spring overshoot never shows map */
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -4px 24px rgba(0,0,0,0.13);
+    border-top: 1px solid var(--border);
+    z-index: 50;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+    /* GPU-promote + smooth spring-like easing */
+    will-change: transform;
+    transition: transform .32s cubic-bezier(.32,0,.67,0);
+    /* Sheet itself should only scroll vertically, not pan the map */
+    touch-action: pan-y;
+  }
+
+  /* Snappy feel going to resting states */
+  .sidebar.sheet-snapping {
+    transition: transform .38s cubic-bezier(.34,1.56,.64,1);  /* spring overshoot */
+  }
+
+  .sidebar.sheet-hidden {
+    transform: translateY(100%) !important;
+    pointer-events: none !important;
+    box-shadow: none !important;
+  }
+  .sidebar.sheet-open { transform: translateY(0); }
+
+  /* Resize handle becomes top drag bar — BIGGER tap target */
+  .resize-handle {
+    position: relative !important;
+    top: auto !important; right: auto !important;
+    width: 100% !important;
+    height: 44px !important;      /* was 28px — now thumb-friendly */
+    cursor: ns-resize !important;
+    flex-shrink: 0;
+    align-items: center; justify-content: center;
+    background: var(--surface);
+    border-radius: 18px 18px 0 0;
+    display: flex !important;
+    /* Handle drags sheet, not page */
+    touch-action: none;
+  }
+  .resize-handle::after { display: none !important; }
+
+  .mobile-drag-bar {
+    display: block;
+    width: 40px; height: 4px;
+    background: var(--border2);
+    border-radius: 2px;
+  }
+
+  /* Content areas — each must have min-height:0 so flex children can scroll */
+  .pane.active { overflow-y: auto; flex: 1; min-height: 0; touch-action: pan-y; }
+  .pane        { flex: 1; min-height: 0; overflow: hidden; }
+  .nav-inner   { overflow-y: auto; flex: 1; min-height: 0; touch-action: pan-y; }
+  .building-list { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; }
+
+  /* Info card on mobile: scrollable within the half-sheet */
+  .info-card {
+    max-height: none;
+    border-top: none;
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  /* Cap image so departments are visible without scrolling */
+  .card-img-wrap {
+    aspect-ratio: unset;
+    height: 140px;
+  }
+
+  /* Extra bottom breathing room so content clears home indicator */
+  .card-body { padding-bottom: max(24px, env(safe-area-inset-bottom, 24px)); }
+
+  /* Cap image height on mobile */
+  .card-img-wrap {
+    aspect-ratio: unset;
+    height: min(56vw, 220px);
+  }
+
+  .sidebar, .building-list, .pane, .nav-inner {
+    scrollbar-width: none; -ms-overflow-style: none;
+  }
+  .sidebar::-webkit-scrollbar,
+  .building-list::-webkit-scrollbar,
+  .pane::-webkit-scrollbar,
+  .nav-inner::-webkit-scrollbar { display: none; }
+
+  /* Peek card — shown when a building is tapped */
+  .peek-card {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: var(--surface);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -4px 24px rgba(0,0,0,0.13);
+    border-top: 1px solid var(--border);
+    z-index: 65;
+    padding: 0 0 env(safe-area-inset-bottom, 16px);
+    display: none;
+    overflow-y: auto;
+    max-height: 80vh;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+  .peek-card.visible { display: block; animation: slideUpPeek .28s cubic-bezier(.22,1,.36,1); }
+
+  @keyframes slideUpPeek {
+    from { transform: translateY(100%); opacity: 0; }
+    to   { transform: translateY(0);   opacity: 1; }
+  }
+
+  .peek-drag-bar {
+    width: 40px; height: 4px;
+    background: var(--border2);
+    border-radius: 2px;
+    margin: 12px auto 0;
+  }
+  .peek-img {
+    width: 100%; height: 190px;
+    object-fit: cover;
+    margin-top: 12px;
+    display: none;
+  }
+  .peek-img.loaded { display: block; }
+  .peek-body { padding: 14px 18px 8px; }
+  .peek-name { font-family: 'Instrument Serif', serif; font-size: 20px; line-height: 1.2; margin-bottom: 3px; }
+  .peek-type { font-size: 12px; color: var(--text-muted); margin-bottom: 14px; }
+  .peek-btns { display: flex; gap: 8px; margin-bottom: 12px; }
+  .peek-btns .btn-sm { padding: 11px 0; font-size: 13.5px; }
+  .peek-expand {
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    font-size: 12.5px; color: var(--accent);
+    cursor: pointer; padding: 10px 0 6px;
+    border-top: 1px solid var(--border);
+    font-weight: 500;
+  }
+
+  /* FAB — hidden by default, CSS shows it whenever sheet-hidden class is active.
+     Anchored with position:absolute inside #map (not position:fixed) so it
+     shares the same coordinate space as .zoom-ctrls. A fixed element is
+     positioned against the browser's viewport, which real phones resize
+     as the address bar shows/hides — that's what was pushing this out of
+     sync with the zoom controls; absolute keeps both locked together. */
+  #mobileFab {
+    display: none;
+    position: absolute;
+    bottom: max(40px, calc(env(safe-area-inset-bottom, 0px) + 40px));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 70;
+    max-width: calc(100vw - 96px);  /* leave clearance for .zoom-ctrls on the right */
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.18);
+    padding: 8px 14px; gap: 10px;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .fab-divider { width: 1px; height: 20px; background: var(--border); flex-shrink: 0; }
+  /* Pure CSS: whenever the sheet is dismissed, FAB appears — no JS required */
+  .layout:has(.sidebar.sheet-hidden) #mobileFab {
+    display: flex !important;
+  }
+  .fab-btn {
+    display: flex; align-items: center; gap: 6px;
+    font-family: 'Geist', sans-serif; font-size: 13px; font-weight: 500;
+    color: var(--text-muted); background: none; border: none; cursor: pointer;
+    padding: 4px 8px; border-radius: 8px; transition: color .15s, background .15s;
+  }
+  .fab-btn:hover  { color: var(--accent); background: var(--accent-bg); }
+  .fab-btn.accent { color: var(--accent); }
+
+  /* Icon-only below this width — labels take more room than narrow phones
+     have to give once the FAB has 3+ buttons, so this keeps it from ever
+     overrunning the zoom controls, on any device, without a guessed value. */
+  @media (max-width: 420px) {
+    #mobileFab { padding: 8px 12px; gap: 6px; }
+    .fab-btn   { padding: 6px; gap: 0; }
+    .fab-label { display: none; }
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   FLOORS — integrated into the shared tab bar. The building/floor
+   list and the room reassignment panel live in the sidebar
+   (#pane-floors); the visual floor plan overlays the map canvas only
+   (.floor-plan-area), so the sidebar stays visible the whole time.
+════════════════════════════════════════════════════════ */
+
+/* ── Sidebar: pane-floors shell ───────────────────────── */
+#floorsPaneContent { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+
+.floors-crumb {
+  flex-shrink: 0; display: flex; align-items: center; gap: 10px;
+  padding: 14px 18px; border-bottom: 1px solid var(--border);
+  font-size: 13px; color: var(--text-muted);
+}
+.floors-crumb-back {
+  width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-muted); cursor: pointer; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; transition: background .12s, color .12s;
+}
+.floors-crumb-back:hover { background: var(--surface2); color: var(--accent); }
+.floors-crumb-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.floors-crumb-text b { color: var(--text); font-weight: 500; }
+
+.floors-scroll { flex: 1; overflow-y: auto; min-height: 0; }
+
+/* ── Floor / building list ─────────────────────────────── */
+.floor-list-page { padding: 18px 16px 40px; }
+.page-title { font-family: 'Instrument Serif', serif; font-size: 22px; margin-bottom: 3px; }
+.page-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 16px; }
+
+.floor-row {
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  margin-bottom: 9px; cursor: pointer; transition: border-color .12s, box-shadow .12s;
+}
+.floor-row:hover { border-color: var(--accent); box-shadow: var(--shadow-sm); }
+.floor-row.not-digitized { cursor: default; opacity: .55; }
+.floor-row.not-digitized:hover { border-color: var(--border); box-shadow: none; }
+.floor-badge {
+  width: 40px; height: 40px; border-radius: 10px; background: var(--accent-bg); color: var(--accent-dk);
+  font-family: 'Instrument Serif', serif; font-size: 17px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.floor-row.not-digitized .floor-badge { background: var(--surface2); color: var(--text-faint); }
+.floor-info { flex: 1; min-width: 0; }
+.floor-label { font-size: 14.5px; font-weight: 500; margin-bottom: 2px; }
+.floor-meta { font-size: 12px; color: var(--text-muted); }
+.floor-chevron { color: var(--text-faint); flex-shrink: 0; }
+
+/* ── Room list (per-floor, shown before a room is selected) ──── */
+.floors-search { padding: 2px 0 12px; }
+.room-row {
+  display: flex; align-items: center; gap: 11px; padding: 10px 12px;
+  border-radius: 10px; cursor: pointer; transition: background .12s;
+}
+.room-row:hover { background: var(--surface2); }
+.room-row.infra { cursor: default; opacity: .7; }
+.room-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.room-row-txt { flex: 1; min-width: 0; }
+.room-row-name { font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room-row-dept { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.room-row-chevron { color: var(--text-faint); flex-shrink: 0; }
+
+/* ── Floor plan — overlays the #map canvas only, sidebar stays put ─ */
+.floor-plan-area {
+  display: none; position: absolute; inset: 0; z-index: 20;
+  background: var(--bg); flex-direction: column;
+}
+.floor-plan-area.open { display: flex; }
+
+.floor-plan-header {
+  height: var(--header-h); flex-shrink: 0; display: flex; align-items: center; gap: 14px;
+  padding: 0 18px; background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.floor-plan-crumb { font-size: 13px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.floor-plan-crumb b { color: var(--text); font-weight: 500; }
+.floor-plan-back {
+  margin-left: auto; flex-shrink: 0; display: flex; align-items: center; gap: 6px;
+  padding: 7px 13px; border-radius: 9px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-muted); cursor: pointer; font-family: 'Geist', sans-serif;
+  font-size: 12.5px; transition: background .12s, color .12s;
+}
+.floor-plan-back:hover { background: var(--surface2); color: var(--accent); }
+
+.plan-pane { flex: 1; overflow: auto; background: var(--surface2); padding: 24px; display: flex; align-items: flex-start; justify-content: center; }
+.plan-canvas-wrap { position: relative; background: #fff; box-shadow: var(--shadow-md); border-radius: 4px; }
+.plan-canvas-wrap img { display: block; max-width: none; }
+.plan-svg { position: absolute; top: 0; left: 0; }
+
+/* Rooms carry no fill/label by default so the plan image (which already
+   prints room numbers) stays clean. Color only appears as feedback:
+   a light accent wash on hover/selection — the same "this is clickable"
+   language the campus map uses for buildings.
+   Each room is a <g class="room-poly-group"> that can contain more than
+   one <polygon class="room-poly"> (multi-rectangle / irregular rooms) —
+   hover and selection style the whole group so all pieces highlight together. */
+.room-poly { fill: none; stroke: rgba(20,20,25,.22); stroke-width: 1.5; transition: fill .12s, stroke .12s; pointer-events: fill; }
+.room-poly-group { cursor: pointer; }
+.room-poly-group:hover .room-poly { fill: var(--accent); fill-opacity: .14; stroke: var(--accent); stroke-width: 2; }
+.room-poly-group.selected .room-poly { fill: var(--accent); fill-opacity: .22; stroke: var(--accent); stroke-width: 2.5; }
+/* Infra rooms (lifts, washrooms, stairs...) are still clickable — just
+   for identification, since they can't be reassigned — so they get their
+   own deliberately neutral (non-accent) hover/selected feedback instead
+   of the department blue, so they read as "clickable for info" without
+   looking like a reassignable room. */
+.room-poly-group.infra .room-poly { stroke: rgba(20,20,25,.14); stroke-dasharray: 4 3; }
+.room-poly-group.infra:hover .room-poly { stroke: rgba(20,20,25,.4); }
+.room-poly-group.infra.selected .room-poly { fill: rgba(20,20,25,.09); stroke: rgba(20,20,25,.55); stroke-width: 2; }
+
+/* ── Room detail / reassignment panel (sidebar) ───────────── */
+.side-panel-empty { flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column;
+  gap: 10px; color: var(--text-faint); padding: 30px; text-align: center; font-size: 13px; }
+
+.panel-header { padding: 18px 20px 0; }
+.panel-room-type { font-size: 10.5px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--text-faint); margin-bottom: 4px; }
+.panel-room-name { font-family: 'Instrument Serif', serif; font-size: 22px; line-height: 1.15; margin-bottom: 2px; }
+.panel-room-cap { font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px; }
+
+.panel-tabs { display: flex; border-bottom: 1px solid var(--border); padding: 0 20px; }
+.panel-tab { padding: 10px 0; margin-right: 20px; font-size: 13px; color: var(--text-muted); cursor: pointer;
+  border-bottom: 2px solid transparent; }
+.panel-tab.active { color: var(--accent-dk); border-bottom-color: var(--accent); font-weight: 500; }
+.panel-body { flex: 1; overflow-y: auto; padding: 18px 20px; }
+
+/* Optional per-room info — only the rows with a value get rendered
+   (see renderRoomPanel), so an unfilled room shows no table at all.
+   Deliberately quieter than the dept pill / reassignment control below,
+   which stays the primary action in this tab. */
+.room-info-hint { font-size: 11px; color: var(--text-faint); margin-bottom: 6px; }
+.room-info-table { border: 1px solid var(--border); border-radius: 9px; margin-bottom: 18px; overflow: hidden; }
+.room-info-row { display: flex; padding: 7px 12px; font-size: 12.5px; border-bottom: 1px solid var(--border); }
+.room-info-row:last-child { border-bottom: none; }
+.room-info-row:nth-child(odd) { background: var(--surface2); }
+.room-info-label { width: 90px; flex-shrink: 0; color: var(--text-muted); padding-top: 4px; }
+.room-info-value { color: var(--text); font-weight: 500; overflow-wrap: anywhere; padding-top: 4px; }
+.room-info-input { flex: 1; min-width: 0; border: 1px dashed var(--border); background: var(--surface); border-radius: 6px;
+  padding: 3px 6px; font-size: 12.5px; font-weight: 500; font-family: inherit; color: var(--text); }
+.room-info-input:hover { border-color: var(--text-faint); border-style: solid; }
+.room-info-input:focus { outline: none; border-color: var(--accent); border-style: solid; background: var(--surface); }
+.room-info-input::placeholder { color: var(--text-faint); font-weight: 400; }
+/* Small pencil hint so it reads as an editable field, not a static value */
+.room-info-row:has(.room-info-input) .room-info-label::after {
+  content: '✎'; margin-left: 5px; font-size: 10px; color: var(--text-faint); vertical-align: middle;
+}
+
+/* "Edit details"/"Cancel" — the Room No./Used For/etc. table displays
+   read-only by default; these two toggle it into and out of edit mode. */
+.btn-edit-details { width: 100%; padding: 9px 0; border-radius: 9px; margin-bottom: 18px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font-family: 'Geist', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: border-color .12s, background .12s; }
+.btn-edit-details:hover { border-color: var(--accent); background: var(--surface2); }
+.btn-cancel-edit { width: 100%; padding: 9px 0; border-radius: 9px; margin-bottom: 18px;
+  border: none; background: transparent; color: var(--text-muted);
+  font-family: 'Geist', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; }
+.btn-cancel-edit:hover { color: var(--text); text-decoration: underline; }
+
+.dept-pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px;
+  background: var(--surface2); border: 1px solid var(--border); font-size: 13px; font-weight: 500; margin-bottom: 18px; }
+.dept-pill-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+.field-label { font-size: 11px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--text-faint); margin-bottom: 7px; }
+.dept-select { width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface);
+  font-family: 'Geist', sans-serif; font-size: 13.5px; color: var(--text); margin-bottom: 12px; }
+.btn-reassign { width: 100%; padding: 10px 0; border-radius: 9px; border: none; background: var(--accent); color: #fff;
+  font-family: 'Geist', sans-serif; font-size: 13.5px; font-weight: 500; cursor: pointer; transition: background .12s; }
+.btn-reassign:hover { background: var(--accent-dk); }
+
+.history-item { padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.history-item:last-child { border-bottom: none; }
+.history-change { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 3px; font-weight: 500; }
+.history-change svg { flex-shrink: 0; color: var(--text-faint); }
+.history-from { color: var(--text-faint); text-decoration: line-through; text-decoration-color: var(--text-faint); }
+.history-to { color: var(--text); font-weight: 600; }
+.history-time { font-size: 11.5px; color: var(--text-faint); }
+.history-empty { color: var(--text-faint); font-size: 13px; text-align: center; padding: 30px 0; }
+
+.infra-note { background: var(--surface2); border: 1px solid var(--border); border-radius: 9px; padding: 12px 14px;
+  font-size: 12.5px; color: var(--text-muted); line-height: 1.5; }
+
+.btn-view-floors { background: var(--accent-bg); color: var(--accent-dk); border: 1px solid var(--accent); }
+.btn-view-floors:hover { background: var(--accent); color: #fff; }
+
+@media (max-width: 767px) {
+  .floor-plan-header { padding: 0 14px; }
+  .floor-plan-back .fp-back-label { display: none; }
+  .plan-pane { padding: 14px; }
+}

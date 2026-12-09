@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>DSCE Campus Navigator</title>
+  <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no" />
+
+  <!-- MapLibre -->
+  <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- App styles -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ── HEADER ──────────────────────────────────────── -->
+<header>
+  <button class="toggle-btn" onclick="toggleSidebar()" title="Toggle sidebar">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>
+    </svg>
+  </button>
+
+  <div class="wordmark">
+    <span class="wordmark-main">CampusNav</span>
+    <span class="wordmark-tag">DSCE</span>
+  </div>
+
+  <div class="hdiv"></div>
+
+  <div class="search-wrap">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+    </svg>
+    <input class="search-input" type="text" placeholder="Search buildings, departments…"
+           id="searchInput" oninput="filterList(this.value); if(!this.value) clearSearchHighlights()" />
+  </div>
+
+  <button class="btn-dir" onclick="switchTab('floors')">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>
+    </svg>
+    Floors
+  </button>
+</header>
+
+<!-- ── MAIN LAYOUT ─────────────────────────────────── -->
+<div class="layout">
+
+  <!-- SIDEBAR / BOTTOM SHEET (dual-mode) -->
+  <div class="sidebar" id="sidebar">
+    <!-- Desktop: drag right edge to resize. Mobile: drag handle at top -->
+    <div class="resize-handle" id="resizeHandle">
+      <div class="mobile-drag-bar"></div>
+    </div>
+
+    <!-- Mobile search bar (inside sheet, hidden on desktop) -->
+    <div class="mobile-search-row">
+      <div class="search-wrap" style="max-width:none;flex:1">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+        <input class="search-input" type="text" placeholder="Search buildings, departments…"
+               id="searchInputMobile" oninput="filterList(this.value); if(!this.value) clearSearchHighlights()" />
+      </div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" id="tab-buildings" onclick="switchTab('buildings')">Buildings</div>
+      <div class="tab"        id="tab-floors"     onclick="switchTab('floors')">Floors</div>
+    </div>
+
+    <!-- Buildings pane -->
+    <div class="pane active" id="pane-buildings">
+      <div class="building-list" id="buildingList"></div>
+
+      <!-- Info card (shown on selection) -->
+      <div class="info-card" id="infoCard">
+        <div class="card-img-wrap">
+          <img id="cardImg" src="" alt="" />
+          <div class="img-ph" id="imgPh">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <circle cx="8.5" cy="8.5" r="1.5"/>
+              <path d="m21 15-5-5L5 21"/>
+            </svg>
+            <span>Building photo coming soon</span>
+          </div>
+          <button class="card-x" onclick="closeCard()" title="Close">✕</button>
+        </div>
+        <div class="card-body">
+          <div class="card-num"      id="cNum"></div>
+          <div class="card-name"     id="cName"></div>
+          <div class="card-type-tag" id="cType"></div>
+          <div class="dept-list"     id="cDepts"></div>
+          <div class="card-btns" id="viewFloorsWrap" style="display:none">
+            <button class="btn-sm btn-view-floors" style="width:100%" onclick="FloorUI.openFromCard(selectedBid)">⊞ View Floors</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigate pane -->
+    <div class="pane" id="pane-navigate">
+      <div class="nav-inner">
+        <div>
+          <div class="flabel">
+            <div class="fdot" style="background:var(--green)"></div>Starting point
+          </div>
+          <select class="nav-sel" id="fromSel"><option value="">Choose building…</option></select>
+        </div>
+
+        <div class="swap-row">
+          <button class="swap-btn" onclick="swapRoute()" title="Swap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M7 16V4m0 0L3 8m4-4 4 4"/><path d="M17 8v12m0 0 4-4m-4 4-4-4"/>
+            </svg>
+          </button>
+        </div>
+
+        <div>
+          <div class="flabel">
+            <div class="fdot" style="background:var(--red)"></div>Destination
+          </div>
+          <select class="nav-sel" id="toSel"><option value="">Choose building…</option></select>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-find"  onclick="findRoute()">Find Route →</button>
+          <button class="btn-reset" onclick="resetRoute()">↺ Reset</button>
+        </div>
+
+        <div class="route-card" id="routeCard">
+          <div class="route-stats">
+            <div class="rstat"><div class="rval" id="rDist">—</div><div class="rlabel">metres</div></div>
+            <div class="rstat"><div class="rval" id="rTime">—</div><div class="rlabel">min walk</div></div>
+            <div class="rstat"><div class="rval" id="rStops">—</div><div class="rlabel">stops</div></div>
+          </div>
+          <div class="route-steps" id="rSteps"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floors pane — building/floor list, then room details + reassignment.
+         Fully managed by FloorUI (floors.js); this div is just the mount point. -->
+    <div class="pane" id="pane-floors">
+      <div id="floorsPaneContent"></div>
+    </div>
+
+  </div><!-- /sidebar -->
+
+  <!-- MAP -->
+  <div id="map">
+    <div class="map-badge zoom-ctrls">
+      <button class="zbtn" onclick="map.zoomIn()">+</button>
+      <button class="zbtn" onclick="map.zoomOut()">−</button>
+      <button class="zbtn" id="gpsBtn" onclick="toggleGPS()" title="My location">
+        <svg id="gpsIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+          <circle cx="12" cy="9" r="2.5"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Floor plan — sits over the map canvas only, sidebar stays visible.
+         Fully managed by FloorUI. -->
+    <div class="floor-plan-area" id="floorPlanArea">
+      <div class="floor-plan-header">
+        <div class="floor-plan-crumb" id="floorPlanCrumb"></div>
+        <button class="floor-plan-back" onclick="FloorUI.closeFloorPlan()" title="Back to map">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          <span class="fp-back-label">Back to map</span>
+        </button>
+      </div>
+      <div class="plan-pane" id="floorPlanPane"></div>
+    </div>
+
+    <!-- Mobile FAB — visible when sheet is hidden -->
+    <div id="mobileFab" style="display:none">
+      <button class="fab-btn accent" onclick="switchTab('buildings')" title="Buildings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+        <span class="fab-label">Buildings</span>
+      </button>
+      <div class="fab-divider"></div>
+      <button class="fab-btn" onclick="switchTab('floors')" title="Floors">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+        <span class="fab-label">Floors</span>
+      </button>
+      <div class="fab-divider"></div>
+      <button class="fab-btn" id="gpsFabBtn" onclick="toggleGPS()" title="My Location">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+          <circle cx="12" cy="9" r="2.5"/>
+        </svg>
+        <span class="fab-label">My Location</span>
+      </button>
+    </div>
+  </div>
+
+</div><!-- /layout -->
+
+<!-- Toast notification -->
+<div class="toast" id="toast"></div>
+
+<!-- ── SCRIPTS (order matters) ──────────────────────── -->
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<script src="buildings.js"></script>  <!-- data: BUILDINGS, GRAPH -->
+<script src="router.js"></script>     <!-- path network router -->
+<script src="map.js"></script>        <!-- map init, feature states, dijkstra -->
+<script src="ui.js"></script>         <!-- sidebar, info card, nav pane, toast -->
+<script src="floors-data.js"></script> <!-- floor plan data, keyed by building id -->
+<script src="floors.js"></script>      <!-- floor plan UI, namespaced as FloorUI -->
+
+</body>
+</html>
