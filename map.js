@@ -39,7 +39,7 @@ map.on('load', () => {
   });
 
   /* Building polygons ──────────────────────────────── */
-  map.addSource('buildings', { type: 'geojson', data: 'build.geojson' });
+  map.addSource('buildings', { type: 'geojson', data: '/api/footprints' });
 
   // Soft glow behind active buildings
   map.addLayer({
@@ -105,7 +105,7 @@ map.on('load', () => {
   });
 
   /* Campus paths ───────────────────────────────────── */
-  map.addSource('paths', { type: 'geojson', data: 'paths.geojson' });
+  map.addSource('paths', { type: 'geojson', data: '/api/paths' });
   map.addLayer({
     id: 'campus-paths', type: 'line', source: 'paths',
     paint: { 'line-color': '#c8bfb0', 'line-width': 1.5, 'line-dasharray': [3, 2] },

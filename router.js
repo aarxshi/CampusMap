@@ -220,13 +220,13 @@ const Router = (() => {
   return {
     async init() {
       try {
-        const res  = await fetch('paths.geojson');
+        const res  = await fetch('/api/paths');
         const json = await res.json();
         build(json);
         bridgeComponents();
         this.checkConnectivity();
       } catch (e) {
-        console.error('Router: failed to load paths.geojson', e);
+        console.error('Router: failed to load /api/paths', e);
       }
     },
 
